@@ -4,6 +4,9 @@ from bakery import assert_equal
 import matplotlib.pyplot as plt
 import numpy as np
 
+# Choose the appearance for the whole website.
+set_website_style("simple")
+
 
 @dataclass
 class GraphRecord:
@@ -260,19 +263,6 @@ def make_x_values(x_min: float, x_max: float) -> list[float]:
     return x_values
 
 
-# Tests for the equation calculator.
-assert_equal(calculate_y("2*x + 1", 3), 7)
-assert_equal(calculate_y("x^2 - 4", 3), 5)
-assert_equal(calculate_y("2x + 1", 3), 7)
-assert_equal(calculate_y("(x + 2) * 3", 1), 9)
-assert_equal(calculate_y("-x^2", 3), -9)
-assert_equal(calculate_y("x / 0", 2), None)
-assert_equal(len(make_x_values(-5, 5)), 101)
-assert_equal(calculate_relation("x^2 + y^2 = 25", 3, 4), 0)
-assert_equal(calculate_relation("x + y = 10", 2, 3), -5)
-assert_equal(calculate_y("y = 2x + 1", 3), 7)
-
-
 
 @route
 def index(state: State) -> Page:
@@ -280,6 +270,8 @@ def index(state: State) -> Page:
     return Page(state, [
         Header("Graphing Calculator", 1),
         Text("Explore equations and see their graphs come to life."),
+        Link("Read the Drafter Documentation",
+             "https://drafter-edu.github.io/drafter/"),
         HorizontalRule(),
         Div(
             Header("Start Here", 2),
@@ -290,6 +282,7 @@ def index(state: State) -> Page:
             Header("Explore", 2),
             Row(
                 Button("Graph History", "graph_history"),
+                Text("　"),
                 Button("How to Use", "help_page"),
             ),
         ),    
@@ -558,6 +551,146 @@ def help_page(state: State) -> Page:
         Button("Try It Now", "graph_calculator"),
         Button("Home", "index"),
     ])
+
+
+def run_unit_tests() -> None:
+    """Run unit tests for calculator helpers and Drafter routes."""
+    # Unit tests
+    # Keep these tests after the route functions so the whole program is defined first.
+    # They use bakery.assert_equal, as required for this project.
+
+    # Tests for split_equation.
+    assert_equal(split_equation("y = 2x + 1"), ["y", "2x+1"])
+    assert_equal(split_equation("x^2 + y^2 = 25"), ["x^2+y^2", "25"])
+    assert_equal(split_equation("x = "), [])
+    assert_equal(split_equation("x = 2 = 3"), [])
+
+    # Tests for tokenize_equation.
+    assert_equal(tokenize_equation("2x + 1"), ["2", "*", "x", "+", "1"])
+    assert_equal(tokenize_equation("3(y + 2)"), ["3", "*", "(", "y", "+", "2", ")"])
+    assert_equal(tokenize_equation("2**3"), ["2", "^", "3"])
+    assert_equal(tokenize_equation("x @ 2"), [])
+    assert_equal(tokenize_equation("."), [])
+    assert_equal(tokenize_equation("2.5x"), ["2.5", "*", "x"])
+
+    # Tests for expression parsing and evaluation.
+    assert_equal(evaluate_expression("2 + 3 * 4", 0, 0), 14)
+    assert_equal(evaluate_expression("(x + 2) * 3", 1, 0), 9)
+    assert_equal(evaluate_expression("-x", 5, 0), -5)
+    assert_equal(evaluate_expression("+x", 5, 0), 5)
+    assert_equal(evaluate_expression("2^3", 0, 0), 8)
+    assert_equal(evaluate_expression("2**3", 0, 0), 8)
+    assert_equal(evaluate_expression("x^2", 3, 0), 9)
+    assert_equal(evaluate_expression("x / 0", 2, 0), None)
+    assert_equal(evaluate_expression("2 +", 0, 0), None)
+    assert_equal(evaluate_expression("(2 + 3", 0, 0), None)
+    assert_equal(evaluate_expression("2^11", 0, 0), None)
+    assert_equal(evaluate_expression("y", 2, 7), 7)
+    assert_equal(evaluate_expression("2)", 0, 0), None)
+    assert_equal(parse_primary(["?"], [0], 0, 0), None)
+    assert_equal(parse_primary(["(", "2"], [0], 0, 0), None)
+    assert_equal(parse_primary(["(", "2", "x"], [0], 0, 0), None)
+    assert_equal(parse_unary(["-"], [0], 0, 0), None)
+    assert_equal(parse_term(["2", "*"], [0], 0, 0), None)
+    assert_equal(parse_term(["8", "/", "2"], [0], 0, 0), 4)
+
+    # Tests for calculate_y.
+    assert_equal(calculate_y("2*x + 1", 3), 7)
+    assert_equal(calculate_y("x^2 - 4", 3), 5)
+    assert_equal(calculate_y("2x + 1", 3), 7)
+    assert_equal(calculate_y("(x + 2) * 3", 1), 9)
+    assert_equal(calculate_y("-x^2", 3), -9)
+    assert_equal(calculate_y("x / 0", 2), None)
+    assert_equal(calculate_y("y = 2x + 1", 3), 7)
+    assert_equal(calculate_y("x = 2", 3), None)
+    assert_equal(calculate_y("", 0), None)
+    assert_equal(calculate_y("=x", 0), None)
+
+    # Tests for calculate_relation.
+    assert_equal(calculate_relation("x^2 + y^2 = 25", 3, 4), 0)
+    assert_equal(calculate_relation("x + y = 10", 2, 3), -5)
+    assert_equal(calculate_relation("x + y", 2, 3), None)
+    assert_equal(calculate_relation("x = y", 4, 4), 0)
+    assert_equal(calculate_relation("x = @", 1, 1), None)
+
+    # Tests for make_x_values.
+    x_values = make_x_values(-5, 5)
+    assert_equal(len(x_values), 101)
+    assert_equal(x_values[0], -5)
+    assert_equal(x_values[50], 0)
+    assert_equal(x_values[100], 5)
+    assert_equal(make_x_values(2, 2)[0], 2)
+
+    # Tests for the page routes and state changes.
+    test_state = State([], -10.0, 10.0, 0, "y = 2x + 1")
+    assert_equal(index(test_state).state, test_state)
+    assert_equal(graph_calculator(test_state).state, test_state)
+    assert_equal(help_page(test_state).state, test_state)
+    assert_equal(graph_history(test_state).state, test_state)
+
+    # An empty history should show the no-graph page.
+    empty_results_page = graph_results(test_state)
+    assert_equal(empty_results_page.state, test_state)
+
+    # Invalid viewing ranges should not change the saved graph history.
+    invalid_range_page = create_graph(test_state, "y = x", 5, 5)
+    assert_equal(len(test_state.graphs), 0)
+    assert_equal(test_state.graph_count, 0)
+
+    # Invalid equations should not be saved.
+    invalid_equation_page = create_graph(test_state, "y = x + @", -5, 5)
+    assert_equal(len(test_state.graphs), 0)
+    assert_equal(test_state.graph_count, 0)
+
+    invalid_implicit_page = create_graph(test_state, "x = @", -5, 5)
+    assert_equal(len(test_state.graphs), 0)
+    assert_equal(test_state.graph_count, 0)
+
+    # A valid function should be saved and update the state.
+    function_page = create_graph(test_state, "y = 2x + 1", -5, 5)
+    assert_equal(len(test_state.graphs), 1)
+    assert_equal(test_state.graph_count, 1)
+    assert_equal(test_state.last_equation, "y = 2x + 1")
+    assert_equal(test_state.x_min, -5)
+    assert_equal(test_state.x_max, 5)
+    assert_equal(graph_history(test_state).state, test_state)
+
+    # Test valid and invalid graph-history detail requests.
+    assert_equal(graph_details(test_state, 0).state, test_state)
+    assert_equal(graph_details(test_state, -1).state, test_state)
+    assert_equal(graph_details(test_state, 1).state, test_state)
+
+    # Test the graph-results route for a function and an implicit curve.
+    assert_equal(graph_results(test_state).state, test_state)
+    implicit_state = State(
+        [GraphRecord("x^2 + y^2 = 25", -5, 5)],
+        -5,
+        5,
+        1,
+        "x^2 + y^2 = 25",
+    )
+    assert_equal(graph_results(implicit_state).state, implicit_state)
+
+    # A division by zero inside an implicit graph should be skipped safely.
+    division_state = State(
+        [GraphRecord("x / y = 1", -1, 1)],
+        -1,
+        1,
+        1,
+        "x / y = 1",
+    )
+    assert_equal(graph_results(division_state).state, division_state)
+
+    # Close test graphs so they do not affect the running website.
+    plt.close("all")
+
+    # Clearing history should reset both the list and counter.
+    clear_history(test_state)
+    assert_equal(test_state.graphs, [])
+    assert_equal(test_state.graph_count, 0)
+
+
+run_unit_tests()
 
 
 set_website_title("Graphing Calculator")
